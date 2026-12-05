@@ -27,6 +27,8 @@
 
 <img width="100%" alt="Test-chambers" src="https://raw.githubusercontent.com/Wheatley06/Wheatley06/main/assets/test-chambers/test-chambers.svg" />
 
+<img width="100%" alt="Language targets" src="https://raw.githubusercontent.com/Wheatley06/Wheatley06/main/assets/language-targets/language-targets.svg" />
+
 <img
   width="100%"
   alt="light-bridge"
