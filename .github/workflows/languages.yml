@@ -1,0 +1,39 @@
+name: Update language targets
+
+on:
+  schedule:
+    - cron: "0 7 * * *"      # todos los días 07:00 UTC
+  workflow_dispatch:          # botón "Run workflow" manual
+  push:
+    paths:
+      - generate_languages.py
+      - .github/workflows/languages.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate language targets
+        run: |
+          mkdir -p assets/language-targets
+          python generate_languages.py assets/language-targets/language-targets.svg
+        env:
+          GH_USER: Wheatley06
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/language-targets/language-targets.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update language targets"
+            git pull --rebase origin ${{ github.ref_name }}
+            git push
+          fi
