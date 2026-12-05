@@ -1,4 +1,4 @@
-"""Genera language-targets.svg con tus lenguajes mas usados (bytes de codigo, SIN forks). Solo libreria estandar.
+"""Genera language-targets.svg con tus lenguajes mas usados (bytes de codigo, sin forks, incluye el repo de perfil). Solo libreria estandar.
 Uso: python generate_languages.py [salida.svg]   (env: GH_USER, GITHUB_TOKEN, DEMO=1 para datos de ejemplo)"""
 import os, sys, json, urllib.request, urllib.error
 
@@ -15,7 +15,7 @@ def api(path):
 def fetch():
     tot = {}
     for r in api(f"/users/{USER}/repos?per_page=100&type=owner"):
-        if r["fork"] or r["name"].lower() == USER.lower(): continue      # sin forks ni repo de perfil
+        if r["fork"]: continue                                            # sin forks (el repo de perfil SI cuenta)
         try:
             for k, v in api(f"/repos/{USER}/{r['name']}/languages").items(): tot[k] = tot.get(k, 0) + v
         except urllib.error.HTTPError: pass
