@@ -1,4 +1,4 @@
-"""Genera language-targets.svg con tus lenguajes mas usados (bytes de codigo, sin forks, incluye el repo de perfil). Solo libreria estandar.
+"""Genera language-targets.svg: commits de los ultimos 12 meses por lenguaje principal del repo (como profile-3d-contrib). Solo libreria estandar.
 Uso: python generate_languages.py [salida.svg]   (env: GH_USER, GITHUB_TOKEN, DEMO=1 para datos de ejemplo)"""
 import os, sys, json, urllib.request, urllib.error
 
@@ -13,21 +13,27 @@ def api(path):
     return json.load(urllib.request.urlopen(urllib.request.Request("https://api.github.com" + path, headers=h), timeout=30))
 
 def fetch():
+    """Igual que profile-3d-contrib: commits del ultimo anio agrupados por el lenguaje principal de cada repo."""
+    h = {"User-Agent": "langs", "Authorization": "Bearer " + os.environ.get("GITHUB_TOKEN", "")}
+    q = ("query($l:String!){user(login:$l){contributionsCollection{commitContributionsByRepository(maxRepositories:100)"
+         "{repository{primaryLanguage{name}} contributions{totalCount}}}}}")
+    req = urllib.request.Request("https://api.github.com/graphql", json.dumps({"query": q, "variables": {"l": USER}}).encode(), h)
+    d = json.load(urllib.request.urlopen(req, timeout=30))
+    if d.get("errors"): raise RuntimeError(d["errors"])
     tot = {}
-    for r in api(f"/users/{USER}/repos?per_page=100&type=owner"):
-        if r["fork"]: continue                                            # sin forks (el repo de perfil SI cuenta)
-        try:
-            for k, v in api(f"/repos/{USER}/{r['name']}/languages").items(): tot[k] = tot.get(k, 0) + v
-        except urllib.error.HTTPError: pass
-    if sum(tot.values()) == 0: raise RuntimeError("Sin datos de lenguajes")
+    for x in d["data"]["user"]["contributionsCollection"]["commitContributionsByRepository"]:
+        lang = (x["repository"]["primaryLanguage"] or {}).get("name") or "Other"
+        tot[lang] = tot.get(lang, 0) + x["contributions"]["totalCount"]
+    if sum(tot.values()) == 0: raise RuntimeError("Sin commits en el periodo")
     return tot
 
 def to_rows(tot):
-    s = sum(tot.values()); items = sorted(tot.items(), key=lambda kv: -kv[1]); rest = sum(v for _, v in items[4:])
+    tot = dict(tot); none = tot.pop("Other", 0); s = sum(tot.values()) + none
+    items = sorted(tot.items(), key=lambda kv: -kv[1]); rest = sum(v for _, v in items[4:]) + none
     rows = items[:4] + ([("Other", rest)] if rest > 0 else [])
     raw = [v * 100 / s for _, v in rows]; fl = [int(x) for x in raw]
     for j in sorted(range(len(rows)), key=lambda j: -(raw[j] - fl[j]))[:100 - sum(fl)]: fl[j] += 1
-    return [("OTHER" if k == "Other" else CODES.get(k, k.upper()[:5]), k, p, "#94A3B8" if k == "Other" else PAL[j]) for j, ((k, _), p) in enumerate(zip(rows, fl))]
+    return [("OTHER" if k == "Other" else CODES.get(k, k.upper()[:5]), k, p, "#94A3B8" if k == "Other" else PAL[j], v) for j, ((k, v), p) in enumerate(zip(rows, fl))]
 
 def make(LANGS, demo=False):
     N = len(LANGS); W, H = 1200, 340; X0, PITCH, NC = 238, 19, 35; TX = 1090; RED = "#F87171"; D = 3 * N
@@ -58,7 +64,7 @@ def make(LANGS, demo=False):
     for x, y, c, b in [(40, 66, "#22D3EE", 0), (1160, 66, "#7C3AED", .7), (40, 290, "#38BDF8", 1.2), (1160, 290, "#10B981", 1.9), (640, 24, "#22D3EE", .4)]:
         o.append(f'<circle cx="{x}" cy="{y}" r="2" fill="{c}"><animate attributeName="opacity" values="0;1;0" dur="2.5s" begin="{b}s" repeatCount="indefinite"/><animate attributeName="r" values="2;3.4;2" dur="2.5s" begin="{b}s" repeatCount="indefinite"/></circle>')
     SPK = [(14, -12), (18, -4), (16, 6), (10, -18), (6, 14), (20, 0), (12, 10)]; rows, fx = [], []
-    for i, (code, name, pct, c) in enumerate(LANGS):
+    for i, (code, name, pct, c, cnt) in enumerate(LANGS):
         cy = ROWS[i]; n = max(1, round(pct / mx * 30)); xe = X0 + n * PITCH - 2.5; d0 = .4 + i * .25; top = (i == 0); pt = f"{pct}%" if pct > 0 else "<1%"
         r = [f'<rect x="60" y="{cy-12}" width="84" height="24" rx="6" fill="#07111F" stroke="{c}" stroke-opacity="{1 if top else .8}" stroke-width="{1.6 if top else 1}"/>',
              f'<text x="102" y="{cy+4}" text-anchor="middle" fill="{c}" font-size="11" font-weight="bold" letter-spacing="2">{code}</text>',
@@ -72,7 +78,7 @@ def make(LANGS, demo=False):
             cells.append(f'<rect x="{X0+k*PITCH}" y="{cy-10}" width="16" height="20" rx="3" fill-opacity="0"><animate attributeName="fill-opacity" values="0;.95" dur=".25s" begin="{d0+k*.04:.2f}s" fill="freeze"/>{pulse}</rect>')
         r.append(f'<g filter="url(#{"g2" if top else "g"})" fill="{c}">' + "".join(cells) + '</g>')
         rows.append(f'<g>{"".join(r)}{win(i, "1", ".8")}</g>')
-        lab = f"TARGET: {name.upper()[:14]} // {pt}".replace("<", "&lt;"); bw = len(lab) * 6.6 + 16
+        lab = f"TARGET: {name.upper()[:14]} // {pt} // {cnt} COMMITS".replace("<", "&lt;"); bw = len(lab) * 6.6 + 16; bx = xe + 24 if xe + 24 + bw < TX - 30 else xe - 14 - bw
         fx.append(f'<g><g filter="url(#gb)"><ellipse cx="{PIX}" cy="{cy}" rx="7" ry="16" fill="none" stroke="#38BDF8" stroke-width="7"/><ellipse cx="{POX}" cy="{cy}" rx="7" ry="16" fill="none" stroke="#FB923C" stroke-width="7"/></g>'
                   f'<ellipse cx="{PIX}" cy="{cy}" rx="5" ry="14" fill="none" stroke="#FFF" stroke-width="2.5"/><ellipse cx="{POX}" cy="{cy}" rx="5" ry="14" fill="none" stroke="#FFF" stroke-width="2.5"/>{win(i)}</g>')
         fx.append(f'<g><line x1="{TX-13}" y1="{cy}" x2="{xe+10:.1f}" y2="{cy}" stroke="{RED}" stroke-opacity=".56" stroke-width="8"/><line x1="{TX-13}" y1="{cy}" x2="{xe+10:.1f}" y2="{cy}" stroke="{RED}" stroke-width="2.2" filter="url(#gl)"/><line x1="{TX-13}" y1="{cy}" x2="{xe+10:.1f}" y2="{cy}" stroke="#FEE2E2" stroke-width=".9"/>{win(i)}</g>')
@@ -80,8 +86,8 @@ def make(LANGS, demo=False):
         spk = "".join(f'<circle r="2" fill="{RED}"><animate attributeName="cx" values="{xe+1:.1f};{xe+1+dx:.1f}" dur=".6s" begin="{j*.08:.2f}s" repeatCount="indefinite"/><animate attributeName="cy" values="{cy};{cy+dy}" dur=".6s" begin="{j*.08:.2f}s" repeatCount="indefinite"/><animate attributeName="r" values="2;.4" dur=".6s" begin="{j*.08:.2f}s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur=".6s" begin="{j*.08:.2f}s" repeatCount="indefinite"/></circle>' for j, (dx, dy) in enumerate(SPK))
         fx.append(f'<g>{imp}<circle cx="{xe+1:.1f}" cy="{cy}" r="6" fill="{RED}" opacity=".5" filter="url(#g)"><animate attributeName="r" values="5;9;5" dur=".5s" repeatCount="indefinite"/></circle>{spk}'
                   f'<circle cx="{xe+1:.1f}" cy="{cy}" r="9" fill="none" stroke="{RED}" stroke-width="1.2"/><path d="M{xe-8:.1f} {cy}h6M{xe+10:.1f} {cy}h6M{xe+1:.1f} {cy-14}v6M{xe+1:.1f} {cy+8}v6" stroke="{RED}" stroke-width="1.2"/>'
-                  f'<rect x="{xe+24:.1f}" y="{cy-33}" width="{bw:.0f}" height="16" rx="3" fill="#07111F" stroke="{RED}" stroke-opacity=".7" stroke-width=".9"/>'
-                  f'<text x="{xe+31:.1f}" y="{cy-21.5}" fill="{RED}" font-size="10" letter-spacing="1">{lab}</text>{win(i)}</g>')
+                  f'<rect x="{bx:.1f}" y="{cy-33}" width="{bw:.0f}" height="16" rx="3" fill="#07111F" stroke="{RED}" stroke-opacity=".7" stroke-width=".9"/>'
+                  f'<text x="{bx+7:.1f}" y="{cy-21.5}" fill="{RED}" font-size="10" letter-spacing="1">{lab}</text>{win(i)}</g>')
         fx.append(f'<g><circle r="3.2" fill="#FFF" filter="url(#g)"><animateMotion path="M{X0} {cy}H{xe:.1f}" dur="{D}s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;{i/N:.4f};{(i+.85)/N:.4f};1"/></circle>{win(i)}</g>')
     o.extend(rows)
     y0, y1 = ROWS[0] - 36, ROWS[-1] + 36
@@ -98,7 +104,7 @@ def make(LANGS, demo=False):
              f'<circle cx="-2" cy="-6" r="6.5" fill="#07111F" stroke="{RED}"/><circle cx="-2" cy="-6" r="3.4" fill="{RED}" filter="url(#g)"><animate attributeName="r" values="3.4;2.4;3.4" dur="1.2s" repeatCount="indefinite"/></circle>'
              '<path d="M-6 10H2M-6 15H2M-6 20H2" stroke="#64748B" stroke-width="1.4"/></g></g>')
     o.append('<text x="36" y="326" fill="#38BDF8" font-size="10">signal.locked &gt; TURRET ONLINE<tspan fill="#22D3EE"> ▌<animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></tspan></text>'
-             f'<text x="1164" y="326" text-anchor="end" fill="#64748B" font-size="10">{"DEMO DATA // CODE BY BYTES" if demo else "CODE BY BYTES // OWN REPOS ONLY"}</text></g>'
+             f'<text x="1164" y="326" text-anchor="end" fill="#64748B" font-size="10">{"DEMO DATA // COMMITS BY LANGUAGE" if demo else "COMMITS BY REPO LANGUAGE // LAST 12 MONTHS"}</text></g>'
              '<rect x="10" y="0" width="1180" height="40" fill="url(#sc)" opacity=".5"><animate attributeName="y" values="0;300;0" dur="9s" repeatCount="indefinite"/></rect></svg>')
     return "\n".join(o)
 
@@ -107,7 +113,7 @@ if __name__ == "__main__":
     try: rows = to_rows(fetch())
     except Exception as e:
         if not os.environ.get("DEMO"): raise
-        demo = True; rows = [("JAVA", "Java", 38, "#22D3EE"), ("JS", "JavaScript", 27, "#FACC15"), ("PY", "Python", 18, "#A78BFA"), ("SOL", "Solidity", 9, "#10B981"), ("OTHER", "Other", 8, "#94A3B8")]
+        demo = True; rows = to_rows({"JavaScript": 177, "Java": 38, "Python": 15, "C#": 1, "Other": 2})
     out = sys.argv[1] if len(sys.argv) > 1 else "language-targets.svg"
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     open(out, "w").write(make(rows, demo)); print("demo" if demo else "live", "->", out, [(r[1], r[2]) for r in rows])
