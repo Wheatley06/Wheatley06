@@ -36,12 +36,25 @@
 />
 
 
+
+![Space Shooter](./game.gif)
+
+![3D Contribution Graph](./profile-3d-contrib/profile-night-rainbow.svg)
+
+<img
+  width="100%"
+  alt="Rainbow"
+  src="Images/Miscellaneous/footer-github.svg"
+/>
+
+
+
 <!--  ==============================================================================================================  -->
 
 ## Hi there 👋
 
 
-**Wheatley06/Wheatley06** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+<!-- **Wheatley06/Wheatley06** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile. -->
 <!--
 Here are some ideas to get you started:
 
@@ -54,13 +67,3 @@ Here are some ideas to get you started:
 - 😄 Pronouns: ...
 - ⚡ Fun fact: ...
 -->
-
-![Space Shooter](./game.gif)
-
-![3D Contribution Graph](./profile-3d-contrib/profile-night-rainbow.svg)
-
-<img
-  width="100%"
-  alt="Rainbow"
-  src="Images/Miscellaneous/footer-github.svg"
-/>
